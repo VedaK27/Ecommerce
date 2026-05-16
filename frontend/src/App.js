@@ -9,6 +9,7 @@ import Navbar from "./components/Navbar";
 import Home from "./pages/Home";
 import CartPage from "./pages/CartPage";
 import AdminPage from "./pages/AdminPage";
+import OrdersPage from "./pages/OrderPage";
 
 import "./App.css";
 
@@ -29,6 +30,11 @@ function App() {
                     path="/admin"
                     element={<AdminPage />}
                 />
+
+                <Route 
+                  path="/order"
+                  element={<OrdersPage/>} 
+                  />
             </Routes>
         </BrowserRouter>
     );

@@ -11,6 +11,11 @@ function Navbar() {
                 <Link to="/cart">Cart</Link>
 
                 <Link to="/admin">Admin</Link>
+
+                <Link to="/order">
+                    Orders
+                </Link>
+
             </div>
         </nav>
     );

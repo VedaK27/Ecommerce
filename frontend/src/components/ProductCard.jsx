@@ -7,6 +7,8 @@ function ProductCard({ product, fetchCart }) {
             quantity: 1,
         });
 
+        alert("Added to cart") ;
+
         fetchCart();
     };
 

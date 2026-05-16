@@ -14,22 +14,31 @@ function CartPage() {
     };
 
     const placeOrder = async () => {
-        const totalAmount = cartItems.reduce(
-            (acc, item) =>
-                acc +
-                item.productId.price * item.quantity,
-            0
-        );
 
-        await API.post("/orders", {
-            customerName: "Veda",
-            address: "Pune",
-            items: cartItems,
-            totalAmount,
-        });
+    const totalAmount = cartItems.reduce(
+        (acc, item) =>
+            acc +
+            item.productId.price * item.quantity,
+        0
+    );
 
-        alert("Order Placed");
-    };
+    await API.post("/orders", {
+        customerName: "Veda",
+        address: "Pune",
+        items: cartItems,
+        totalAmount,
+    });
+
+    for(let item of cartItems) {
+
+        await API.delete(`/cart/${item._id}`);
+
+    }
+
+    alert("Order Placed");
+
+    fetchCart();
+};
 
     useEffect(() => {
         fetchCart();

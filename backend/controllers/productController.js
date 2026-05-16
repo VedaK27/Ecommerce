@@ -30,8 +30,29 @@ const deleteProduct = async (req, res) => {
     }
 };
 
+const updateProduct = async (req, res) => {
+    try {
+
+        const product = await Product.findByIdAndUpdate(
+            req.params.id,
+            req.body,
+            { new: true }
+        );
+
+        res.json(product);
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: error.message
+        });
+
+    }
+};
+
 module.exports = {
     createProduct,
     getProducts,
     deleteProduct,
+    updateProduct,
 };

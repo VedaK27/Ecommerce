@@ -31,6 +31,7 @@ function Home() {
                         key={product._id}
                         product={product}
                         fetchCart={fetchCart}
+                        fetchProducts={fetchProducts}
                     />
                 ))}
             </div>

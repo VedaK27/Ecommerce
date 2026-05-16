@@ -74,10 +74,11 @@ body {
 }
 
 .card img {
-    width: 100%;
+    width: 30%;
     height: 220px;
 
-    object-fit: cover;
+
+    object-fit: contain ;
 
     border-radius: 10px;
 }
