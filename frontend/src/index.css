@@ -11,3 +11,557 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
 }
+/*
+
+
+
+========================================================
+ECOMMERCE MERN APP DEPLOYMENT ON AWS EC2
+========================================================
+
+REPOSITORY:
+
+https://github.com/VedaK27/Ecommerce.git
+
+
+========================================================
+STACK
+========================================================
+
+Frontend  : React (CRA)
+Backend   : Node.js + Express
+Database  : MongoDB Atlas
+Server    : AWS EC2 Ubuntu
+Process   : PM2
+WebServer : Nginx
+
+
+========================================================
+1. CONNECT TO EC2
+========================================================
+
+chmod 400 ecommerce-key.pem
+
+ssh -i ecommerce-key.pem ubuntu@YOUR_PUBLIC_IP
+
+
+========================================================
+2. INSTALL NODE.JS
+========================================================
+
+sudo apt update
+
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+
+sudo apt install -y nodejs
+
+node -v
+npm -v
+
+
+========================================================
+3. INSTALL REQUIRED TOOLS
+========================================================
+
+sudo apt install git nginx -y
+
+sudo npm install -g pm2
+
+
+========================================================
+4. CLONE PROJECT
+========================================================
+
+git clone https://github.com/VedaK27/Ecommerce.git
+
+cd Ecommerce
+
+
+========================================================
+5. SECURITY GROUP PORTS
+========================================================
+
+ALLOW THESE INBOUND RULES:
+
+SSH         → 22
+HTTP        → 80
+HTTPS       → 443
+Custom TCP  → 5001
+
+
+========================================================
+6. BACKEND SETUP
+========================================================
+
+cd backend
+
+npm install
+
+
+========================================================
+7. BACKEND .ENV
+========================================================
+
+nano .env
+
+
+---------------- BACKEND .ENV ----------------
+
+PORT=5001
+
+MONGO_URI=your_mongodb_connection_string
+
+JWT_SECRET=mysecret
+
+------------------------------------------------
+
+
+========================================================
+8. BACKEND SERVER.JS
+========================================================
+
+ORIGINAL:
+
+app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+});
+
+
+UPDATED:
+
+app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server running on port ${PORT}`);
+});
+
+
+========================================================
+9. WHY 0.0.0.0 IS IMPORTANT
+========================================================
+
+Without:
+
+"0.0.0.0"
+
+Node may bind only internally.
+
+Then nginx cannot connect to backend.
+
+Symptoms:
+
+curl localhost:5001 fails
+
+502 Bad Gateway
+
+No LISTEN process on port 5001
+
+
+========================================================
+10. START BACKEND MANUALLY
+========================================================
+
+node server.js
+
+
+========================================================
+11. START BACKEND USING PM2
+========================================================
+
+pm2 start server.js --name Ecommercebackend
+
+pm2 save
+
+pm2 status
+
+pm2 logs
+
+
+========================================================
+12. WRONG PM2 COMMAND
+========================================================
+
+WRONG:
+
+pm2 start EcommerceBackend
+
+CAUSE:
+PM2 expects script file path.
+
+CORRECT:
+
+pm2 start server.js --name Ecommercebackend
+
+
+========================================================
+13. RESTART EXISTING PM2 PROCESS
+========================================================
+
+pm2 restart Ecommercebackend
+
+
+========================================================
+14. CHECK IF BACKEND IS RUNNING
+========================================================
+
+sudo lsof -i -P -n | grep 5001
+
+
+EXPECTED OUTPUT:
+
+node ... LISTEN ... *:5001
+
+
+========================================================
+15. TEST BACKEND INTERNALLY
+========================================================
+
+curl localhost:5001
+
+curl localhost:5001/api/products
+
+curl localhost:5001/api/cart
+
+
+========================================================
+16. FRONTEND SETUP
+========================================================
+
+cd ../frontend
+
+npm install
+
+
+========================================================
+17. FRONTEND API FILE
+========================================================
+
+FILE:
+
+src/api/api.js
+
+
+ORIGINAL:
+
+const API = axios.create({
+    baseURL: process.env.REACT_APP_API_URL,
+});
+
+
+========================================================
+18. FRONTEND .ENV
+========================================================
+
+nano .env
+
+
+---------------- FRONTEND .ENV ----------------
+
+REACT_APP_API_URL=/api
+
+------------------------------------------------
+
+
+========================================================
+19. IMPORTANT FRONTEND RULE
+========================================================
+
+NEVER USE:
+
+http://localhost:5001
+
+IN FRONTEND PRODUCTION CODE.
+
+CAUSE:
+
+localhost in browser means USER'S MACHINE.
+
+
+CORRECT:
+
+/api
+
+
+========================================================
+20. BUILD FRONTEND
+========================================================
+
+npm run build
+
+
+========================================================
+21. IMPORTANT BUILD NOTE
+========================================================
+
+THIS PROJECT USES:
+
+React CRA
+
+SO BUILD FOLDER IS:
+
+build/
+
+NOT:
+
+dist/
+
+
+========================================================
+22. COPY FRONTEND BUILD
+========================================================
+
+REMOVE OLD FILES:
+
+sudo rm -rf /var/www/html/*
+
+
+COPY BUILD:
+
+sudo cp -r build/* /var/www/html/
+
+
+========================================================
+23. COMMON COPY ERROR
+========================================================
+
+WRONG:
+
+sudo cp -r dist/* /var/www/html/
+
+
+CAUSE:
+
+CRA project uses build/
+
+
+CORRECT:
+
+sudo cp -r build/* /var/www/html/
+
+
+========================================================
+24. NGINX CONFIG
+========================================================
+
+sudo nano /etc/nginx/sites-available/default
+
+
+---------------- NGINX CONFIG ----------------
+
+server {
+    listen 80;
+    server_name _;
+
+    root /var/www/html;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /api/ {
+
+        proxy_pass http://localhost:5001;
+
+        proxy_http_version 1.1;
+
+        proxy_set_header Upgrade $http_upgrade;
+
+        proxy_set_header Connection "upgrade";
+
+        proxy_set_header Host $host;
+
+        proxy_cache_bypass $http_upgrade;
+    }
+}
+
+------------------------------------------------
+
+
+========================================================
+25. VERY IMPORTANT NGINX RULE
+========================================================
+
+CORRECT:
+
+proxy_pass http://localhost:5001;
+
+
+WRONG:
+
+proxy_pass http://localhost:5001/;
+
+
+Trailing slash can break routing.
+
+
+========================================================
+26. TEST NGINX CONFIG
+========================================================
+
+sudo nginx -t
+
+
+========================================================
+27. RESTART NGINX
+========================================================
+
+sudo systemctl restart nginx
+
+sudo systemctl enable nginx
+
+
+========================================================
+28. FINAL WEBSITE URLS
+========================================================
+
+FRONTEND:
+
+http://YOUR_PUBLIC_IP
+
+
+API:
+
+http://YOUR_PUBLIC_IP/api/products
+
+http://YOUR_PUBLIC_IP/api/cart
+
+
+========================================================
+29. COMMON ERRORS + FIXES
+========================================================
+
+--------------------------------------------------------
+ERROR:
+502 Bad Gateway
+--------------------------------------------------------
+
+CAUSE:
+Nginx cannot connect to backend.
+
+FIX:
+- backend not running
+- wrong port
+- missing 0.0.0.0
+- wrong nginx proxy
+
+
+--------------------------------------------------------
+ERROR:
+ERR_CONNECTION_REFUSED
+--------------------------------------------------------
+
+CAUSE:
+Frontend trying to use localhost.
+
+WRONG:
+
+http://localhost:5001
+
+CORRECT:
+
+/api
+
+
+--------------------------------------------------------
+ERROR:
+curl localhost:5001 failed
+--------------------------------------------------------
+
+CAUSE:
+Backend not listening properly.
+
+FIX:
+app.listen(PORT, "0.0.0.0")
+
+
+--------------------------------------------------------
+ERROR:
+Script not found in PM2
+--------------------------------------------------------
+
+WRONG:
+
+pm2 start EcommerceBackend
+
+CORRECT:
+
+pm2 start server.js --name Ecommercebackend
+
+
+--------------------------------------------------------
+ERROR:
+dist folder not found
+--------------------------------------------------------
+
+CAUSE:
+CRA uses build/
+
+NOT dist/
+
+
+========================================================
+30. USEFUL COMMANDS
+========================================================
+
+VIEW PM2 STATUS:
+
+pm2 status
+
+
+VIEW PM2 LOGS:
+
+pm2 logs
+
+
+RESTART PM2:
+
+pm2 restart Ecommercebackend
+
+
+DELETE PM2 PROCESS:
+
+pm2 delete Ecommercebackend
+
+
+CHECK PORTS:
+
+sudo lsof -i -P -n | grep LISTEN
+
+
+TEST BACKEND:
+
+curl localhost:5001/api/products
+
+
+TEST NGINX:
+
+sudo nginx -t
+
+
+RESTART NGINX:
+
+sudo systemctl restart nginx
+
+
+========================================================
+31. FINAL ARCHITECTURE
+========================================================
+
+Browser
+   ↓
+EC2 Public IP
+   ↓
+Nginx Port 80
+   ↓
+/api
+   ↓
+Node Backend Port 5001
+   ↓
+MongoDB Atlas
+
+
+========================================================
+DEPLOYMENT SUCCESSFUL
+========================================================
+
+
+*/
